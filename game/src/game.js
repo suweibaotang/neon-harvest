@@ -166,7 +166,8 @@ export class Game {
     this.elapsed += dt;
     this.sounds.musicTick(dt, this.state === STATES.PLAYING);
     if (this.state === STATES.WAVE_CLEAR) {
-      this.waves.banner -= dt;
+      // The banner countdown lives in WaveDirector.update (called from
+      // updateFalls below); it is not decremented here too.
       if (this.waves.banner <= 0) this.state = STATES.PLAYING;
     }
     this.updatePlayer(dt);
@@ -255,7 +256,17 @@ export class Game {
   updateFalls(dt) {
     const spawn = this.waves.update(dt);
     if (spawn && this.state === STATES.PLAYING) {
-      this.falls.push(spawnFall(this.rng, this.waves.wave, spawn.kind));
+      // Golden spores drift down near a meteor when one is on screen: the
+      // 50 points sit next to the danger, so the risk pays.
+      let x;
+      if (spawn.kind === 'gold') {
+        const meteors = this.falls.filter((f) => f.kind === 'meteor');
+        if (meteors.length > 0) {
+          const m = meteors[Math.floor(this.rng() * meteors.length)];
+          x = clamp(m.x + (this.rng() * 180 - 90), 40, CONFIG.width - 40);
+        }
+      }
+      this.falls.push(spawnFall(this.rng, this.waves.wave, spawn.kind, x));
     }
     const p = this.player;
     const wind = this.waves.wind;
